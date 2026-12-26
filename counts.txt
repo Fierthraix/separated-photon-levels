@@ -1,0 +1,14 @@
+angular average positive slack 239/64800
+off-diagonal positive slack 161/10000
+separated positive slack 77707/131072000
+vacuum diagonal positive slack 2297/250000
+perturbed positive slack 181431/1048576000
+845 Hermite integral vs. monic recurrence
+221 monic coefficients
+3757 orthogonality
+221 centered variance
+17 fourth moment
+512 window fourth moment
+512 touching window endpoints
+5 constant inequalities
+6090 exact checks passed

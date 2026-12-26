@@ -1,0 +1,215 @@
+Lean (version 4.24.0, arm64-apple-darwin23.6.0, commit 797c613eb9b6d4ec95db23e3e00af9ac6657f24b, Release)
+Lean release libraries and kernel with the v4.24.0 buffered module reader (no LEAN_MMAP).
+e2ef0dafa08f55589b79bfeef1c82ea0c7cd6ac783b6d4d829bfc772347099c3  Spaced.lean
+Mathlib revision
+f897ebcf72cd16f89ab4577d0c826cd14afaafc7
+def Spaced.law : MeasureTheory.Measure ℝ :=
+(MeasureTheory.volume.restrict (Set.Ioi 0)).withDensity fun x => ENNReal.ofReal (Real.exp (-x))
+def Spaced.avg : (ℝ → ℝ) → ℝ :=
+fun f => (∫ (x : ℝ) in 0..Spaced.tau, f x) / Spaced.tau
+def Spaced.radius : ℕ → ℝ → ℝ :=
+fun n x => Spaced.scale n * max x 0 ^ Spaced.order n
+def Spaced.R : ℕ → ℝ :=
+fun n => Spaced.scale n * Real.Gamma (Spaced.center n)
+def Spaced.spaced : Finset ℕ → Prop :=
+fun s => ∀ m ∈ s, ∀ n ∈ s, m < n → √(↑m + 2) + 8 ≤ √(↑n + 2)
+def Spaced.amplitude : Finset ℕ → (ℕ → ℝ) → (ℕ → ℝ) → ℝ → ℝ → ℂ :=
+fun s a p x θ => ∑ n ∈ s, ↑(a n * Spaced.radius n x) * Spaced.unit (Spaced.arg p n θ)
+def Spaced.husimiRing : Finset ℕ → (ℕ → ℝ) → (ℕ → ℝ) → ℝ → ℝ :=
+fun s a p x => Spaced.avg fun θ => ‖Spaced.amplitude s a p x θ‖
+def Spaced.heterodyne : Finset ℕ → (ℕ → ℝ) → (ℕ → ℝ) → ℝ :=
+fun s a p => (∫ (x : ℝ), Spaced.husimiRing s a p x ∂Spaced.law) ^ 2
+def Spaced.P : ℕ → ℕ → ℝ → ℝ :=
+fun l x =>
+  Nat.brecOn (motive := fun x => ℝ → ℝ) x fun x f =>
+    (match (motive := (x : ℕ) → Nat.below (motive := fun x => ℝ → ℝ) x → ℝ → ℝ) x with
+      | 0 => fun x x => 1
+      | 1 => fun x u => u - (↑l + 1)
+      | k.succ.succ => fun x u => (u - (2 * ↑(k + 1) + ↑l + 1)) * x.1 u - ↑(k + 1) * (↑(k + 1) + ↑l) * x.2.1 u)
+      f
+def Spaced.normSq : ℕ → ℕ → ℝ :=
+fun l i => ↑i.factorial * ↑(i + l).factorial
+def Spaced.profile : ℕ → ℕ → ℝ → ℝ :=
+fun l i u => √(max u 0 ^ l) * Spaced.P l i u / √(Spaced.normSq l i)
+def Spaced.laguerre : ℕ → ℕ → ℝ → ℝ :=
+fun n m x => Spaced.profile (max n m - min n m) (min n m) (2 * x)
+def Spaced.output : Finset ℕ → (ℕ → ℝ) → (ℕ → ℝ) → Spaced.Family → ℝ → ℝ → ℝ :=
+fun s a p d x θ => ∑ n ∈ s, ∑ m ∈ s, a n * a m * d n m x * Spaced.phase p n m θ
+def Spaced.wRing : Finset ℕ → (ℕ → ℝ) → (ℕ → ℝ) → Spaced.Family → ℝ → ℝ :=
+fun s a p d x => Spaced.avg fun θ => |Spaced.output s a p d x θ|
+def Spaced.wigner : Finset ℕ → (ℕ → ℝ) → (ℕ → ℝ) → Spaced.Family → ℝ :=
+fun s a p d => ∫ (x : ℝ), Spaced.wRing s a p d x ∂Spaced.law
+def Spaced.total : Finset ℕ → (ℕ → ℝ) → ℝ :=
+fun s a => ∑ n ∈ s, a n * Spaced.R n
+def Spaced.adjusted : ℕ → ℝ :=
+fun n => if n = 0 then 51 / 50 else Spaced.R n
+def Spaced.budget : Finset ℕ → (ℕ → ℝ) → ℝ :=
+fun s a => ∑ n ∈ s, a n * Spaced.adjusted n
+structure Spaced.Ensemble : Type
+number of parameters: 0
+fields:
+  Spaced.Ensemble.index : Finset ℕ
+  Spaced.Ensemble.s : ℕ → Finset ℕ
+  Spaced.Ensemble.a : ℕ → ℕ → ℝ
+  Spaced.Ensemble.p : ℕ → ℕ → ℝ
+  Spaced.Ensemble.nonneg : ∀ (i n : ℕ), 0 ≤ self.a i n
+constructor:
+  Spaced.Ensemble.mk (index : Finset ℕ) (s : ℕ → Finset ℕ) (a p : ℕ → ℕ → ℝ) (nonneg : ∀ (i n : ℕ), 0 ≤ a i n) :
+    Spaced.Ensemble
+def Spaced.Ensemble.intensity : Spaced.Ensemble → ℕ → ℝ → ℝ → ℝ :=
+fun e i x θ => ‖Spaced.amplitude (e.s i) (e.a i) (e.p i) x θ‖
+def Spaced.Ensemble.w : Spaced.Ensemble → Spaced.Family → ℝ → ℝ → ℝ :=
+fun e d x θ => ∑ i ∈ e.index, Spaced.output (e.s i) (e.a i) (e.p i) d x θ
+def Spaced.Ensemble.h : Spaced.Ensemble → ℝ → ℝ → ℝ :=
+fun e x θ => √(∑ i ∈ e.index, e.intensity i x θ ^ 2)
+def Spaced.Ensemble.W : Spaced.Ensemble → Spaced.Family → ℝ :=
+fun e d => ∫ (x : ℝ), e.wAbs d x ∂Spaced.law
+def Spaced.Ensemble.H : Spaced.Ensemble → ℝ :=
+fun e => (∫ (x : ℝ), e.hRing x ∂Spaced.law) ^ 2
+Spaced.recover_sub (s t : Finset ℕ) (hst : s ⊆ t) (hs : Spaced.spaced s) (he : ∀ n ∈ s, 1 ≤ n) (a p : ℕ → ℝ)
+  (ha : ∀ (n : ℕ), 0 ≤ a n) : 1017 / 1024 * Spaced.total s a ≤ ∫ (x : ℝ), Spaced.husimiRing t a p x ∂Spaced.law
+Spaced.lower_bound (s : Finset ℕ) (hs : Spaced.spaced s) (he : ∀ n ∈ s, 1 ≤ n) (a p : ℕ → ℝ) (ha : ∀ (n : ℕ), 0 ≤ a n) :
+  (1017 / 1024) ^ 2 * Spaced.total s a ^ 2 ≤ Spaced.heterodyne s a p
+Spaced.profile_two (l i : ℕ) :
+  MeasureTheory.Integrable (fun x => Spaced.profile l i (2 * x)) Spaced.law ∧
+    (∫ (x : ℝ), |Spaced.profile l i (2 * x)| ∂Spaced.law) ^ 2 ≤ Real.pi * √(Spaced.spread l i) / 2
+Spaced.profile_four (i : ℕ) :
+  (∫ (x : ℝ), |Spaced.profile 0 i (2 * x)| ∂Spaced.law) ^ 8 ≤ Real.pi ^ 4 * Spaced.moment i / 1728
+Spaced.radial_estimates (s : Finset ℕ) : Spaced.Estimates s Spaced.laguerre
+Spaced.finite_fock (s : Finset ℕ) (hs : Spaced.spaced s) (he : ∀ n ∈ s, 1 ≤ n) (a p : ℕ → ℝ) (ha : ∀ (n : ℕ), 0 ≤ a n) :
+  Spaced.wigner s a p Spaced.laguerre ≤ 123 / 125 * Spaced.heterodyne s a p
+Spaced.finite_strict (s : Finset ℕ) (hs : Spaced.spaced s) (he : ∀ n ∈ s, 1 ≤ n) (a p : ℕ → ℝ) (ha : ∀ (n : ℕ), 0 ≤ a n)
+  (hne : ∃ n ∈ s, 0 < a n) : Spaced.wigner s a p Spaced.laguerre < Spaced.heterodyne s a p
+Spaced.robust (s t : Finset ℕ) (hst : s ⊆ t) (hs : Spaced.spaced s) (he : ∀ n ∈ s, 1 ≤ n) (a p : ℕ → ℝ)
+  (ha : ∀ (n : ℕ), 0 ≤ a n) (hb : Spaced.budget t a ≤ 129 / 128 * Spaced.total s a) :
+  Spaced.wigner t a p Spaced.laguerre ≤ 999 / 1000 * Spaced.heterodyne t a p
+Spaced.Ensemble.fock (e : Spaced.Ensemble) (hs : ∀ i ∈ e.index, Spaced.spaced (e.s i))
+  (he : ∀ i ∈ e.index, ∀ n ∈ e.s i, 1 ≤ n) : e.W Spaced.laguerre ≤ 123 / 125 * e.H
+Spaced.Ensemble.robust_fock (e : Spaced.Ensemble)
+  (h :
+    ∀ i ∈ e.index,
+      ∃ s ⊆ e.s i,
+        Spaced.spaced s ∧ (∀ n ∈ s, 1 ≤ n) ∧ Spaced.budget (e.s i) (e.a i) ≤ 129 / 128 * Spaced.total s (e.a i)) :
+  e.W Spaced.laguerre ≤ 999 / 1000 * e.H
+'Spaced.expectation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.center_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.scale_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.R_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radius_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radius_moment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radius_moment_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radius_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radius_mean' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radial_recur' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.moment_integrable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.central_moment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.test_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.test_mean' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.test_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.location' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.window_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.window_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.B_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radial_sq_eq_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.B_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.B_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.B_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.diagonal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.tau_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.avg_const' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.avg_add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.avg_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.avg_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.avg_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.cos_avg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.cos_avg_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.avg_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.phase_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.harmonic_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.harmonic_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.cosine_poly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.cos_abs_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.unit_norm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.unit_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.cos_diff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.projection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.amp_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.ring_extract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.ring_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.ring_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.continuous_radius' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.ring_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.ring_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.recover_sub' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.lower_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.loss_same' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.loss_other' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.loss_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.entry_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.ring_majorant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.envelope_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.wRing_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.wRing_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.wRing_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.majorize' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.upper_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.comparison' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.intensity_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.h_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.h_angle' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.hRing_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.h_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.h_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.h_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.w_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.wAbs_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.wAbs_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.wAbs_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.point_mix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.angle_mix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.mix_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.mix_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.comparison_mix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.spread_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.walk_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.walk_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.B_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.two_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.young_point' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.weighted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.P_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.P_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.continuous_P' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.orth_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.orth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.normSq_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.walk_integral' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.profile_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.profile_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.profile_moment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.charge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.blend' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.reciprocal_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.integrable_reciprocal_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.reciprocal_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.integrable_reciprocal_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.profile_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.moment_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.profile_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.laguerre_cont' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.laguerre_int' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.laguerre_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.laguerre_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.radial_estimates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.finite_fock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.finite_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.fock' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.R_le_adjusted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.cost_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.adjusted_entry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.adjusted_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.robust' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Spaced.Ensemble.robust_fock' depends on axioms: [propext, Classical.choice, Quot.sound]
+Clean build passed. All 121 axiom reports checked.
